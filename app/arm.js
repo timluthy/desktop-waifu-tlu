@@ -45,8 +45,9 @@ function drawHand(c, H, lw, outline) {
   for (const i of [4, 3, 2, 1]) one(i); if (!back) one(0); c.restore();
 }
 
-/** S, E: shoulder and elbow; a: direction of the forearm (0 down, outwards positive); m: -1 left, 1 right side of the picture; sleeve: function that paints the cuff of the sleeve; bare: without a sleeve, half the width of the painted upper arm where the drawn one goes on [towards the body, outside] */
-function drawArm(c, { S, E, a, bend, len, wrist, m, hand, lw, bare }, sleeve) {
+/** S, E: shoulder and elbow; a: direction of the forearm (0 down, outwards positive); m: -1 left, 1 right side of the picture; sleeve: function that paints the cuff of the sleeve; long: the wide sleeve of the hoodie, down to the wrist (stripe: with a pink one outside); bare: without a sleeve, half the width of the painted upper arm where the drawn one goes on [towards the body, outside] */
+function drawArm(c, o, sleeve) {
+  if (o.long) return drawSleeve(c, o); const { S, E, a, bend, len, wrist, m, hand, lw, bare } = o;
   const ul = Math.hypot(E[0] - S[0], E[1] - S[1]), z = Math.min(1, ul / 256), U = [(E[0] - S[0]) / ul, (E[1] - S[1]) / ul], D = [m * Math.sin(a), Math.cos(a)], W = [E[0] + D[0] * len, E[1] + D[1] * len];
   const side = (o, d, s, x) => [o[0] + d[0] * s + d[1] * x * -m, o[1] + d[1] * s + d[0] * x * m]; // x > 0: towards the body while the arm hangs
   const row = (o, d, prof, sg) => prof.map(([s, i, u]) => side(o, d, s, sg > 0 ? i : -u));
@@ -67,6 +68,29 @@ function drawArm(c, { S, E, a, bend, len, wrist, m, hand, lw, bare }, sleeve) {
     ink(); c.lineCap = 'round'; open(sg > 0 ? fo : fi); open([at(fp, E, D, s0, sg), ...(sg > 0 ? fi : fo).filter((_, i) => fp[i][0] > s0)]); place(true); forearm();
   }
   place(false); return { W, D };
+}
+// ---- the sleeve of the hoodie: the shapes and colours of tools/art/hoodie.py
+const CL = { ink: '#160a11', dark: '#1e141c', shade: '#2b2029', base: '#40323d', hi: '#544451', rose: '#e47494', rosed: '#b04c6c' };
+const WIDE = [[0, 43, 43], [.2, 41.6, 43.3], [.45, 39.4, 40.5], [.66, 39.4, 39.4], [.78, 38.3, 38.3], [.85, 30.4, 30.4]];
+function drawSleeve(c, { S, E, a, bend, len, wrist, m, hand, lw, long }) {
+  const ul = Math.hypot(E[0] - S[0], E[1] - S[1]), z = Math.min(1, ul / 256), U = [(E[0] - S[0]) / ul, (E[1] - S[1]) / ul], D = [m * Math.sin(a), Math.cos(a)], W = [E[0] + D[0] * len, E[1] + D[1] * len], LW = Math.max(2.7, lw * 1.5);
+  const side = (o, d, s, x) => [o[0] + d[0] * s + d[1] * x * -m, o[1] + d[1] * s + d[0] * x * m], at = (t, x) => side(E, D, t * len, x); // x > 0: towards the body while the arm hangs
+  const line = q => { c.beginPath(); c.moveTo(...q[0]); for (let i = 1; i < q.length - 1; i++) c.quadraticCurveTo(...q[i], (q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2); c.lineTo(...q.at(-1)); }, area = (p, q) => { c.beginPath(); poly(c, [...p, ...[...q].reverse()]); c.closePath(); }, dot = (o, r) => { c.beginPath(); c.arc(...o, r, 0, 7); };
+  const up = [[ul - 62 * z, 42, 42], [ul - 26 * z, 42.5, 42.5], [ul, 43, 43]], ui = up.map(([s, i]) => side(S, U, s, i)), uo = up.map(([s, , o]) => side(S, U, s, -o)), fine = []; for (let t = 0; t <= .8501; t += .05) { const j = Math.max(1, WIDE.findIndex(q => q[0] >= t - 1e-6)), p = WIDE[j - 1], q = WIDE[j], k = (t - p[0]) / (q[0] - p[0]), e = k * k * (3 - 2 * k); fine.push([t, p[1] + (q[1] - p[1]) * e, p[2] + (q[2] - p[2]) * e]); }
+  const fi = fine.map(([t, i]) => at(t, i)), fo = fine.map(([t, , o]) => at(t, -o)), B = [U[0] - D[0], U[1] - D[1]], bl = Math.hypot(...B), flex = Math.min(1, Math.max(0, (Math.abs(bend) - 35) / 60)), tip = bl > .05 ? [E[0] + B[0] / bl * 14 * flex, E[1] + B[1] / bl * 14 * flex] : E;
+  const stroke = (color, w, k = 1) => { c.strokeStyle = color; c.lineWidth = w; c.globalAlpha = k; c.stroke(); c.globalAlpha = 1; }, place = outline => { c.save(); c.translate(...W); c.rotate(-m * (a + wrist)); c.scale(-m, 1); drawHand(c, hand, lw, outline); c.restore(); };
+  c.lineJoin = 'round'; c.lineCap = 'butt'; line(ui); stroke(CL.ink, LW * 2); line(uo); stroke(CL.ink, LW * 2); dot(E, 43); stroke(CL.ink, LW * 2); dot(tip, 32); stroke(CL.ink, LW * 2); line(fi); stroke(CL.ink, LW * 2); line(fo); stroke(CL.ink, LW * 2);
+  area(ui, uo); c.fillStyle = CL.base; c.fill(); dot(E, 43); c.fill(); dot(tip, 32); c.fill();
+  c.save(); area(ui, uo); c.clip(); line(ui); stroke(CL.shade, 44, .85); if (long.stripe) { const q = up.map(([s, , o]) => side(S, U, s, -o * .72)); line(q); stroke(CL.ink, 16); stroke(CL.rose, 10.5); } c.restore();
+  if (Math.abs(bend) > 48) { c.lineCap = 'round'; const sg = bend < 0 ? 1 : -1, near = (sg > 0 ? fo : fi).slice(1), other = (sg > 0 ? fi : fo).filter((_, i) => fine[i][0] * len > 34); line(near); stroke(CL.ink, LW * 2); line(other); stroke(CL.ink, LW * 2); }
+  place(true); place(false);
+  area(fi, fo); c.fillStyle = CL.base; c.fill(); c.save(); c.clip(); line(fi); stroke(CL.shade, 30, .6); stroke(CL.shade, 46, .5); line(fine.map(([t, , o]) => at(t, -o * .55)).slice(1)); stroke(CL.hi, 5.5, .55);
+  if (long.stripe) { line(fine.map(([t, , o]) => at(t, -o * .76))); stroke(CL.ink, 16); stroke(CL.rose, 10.5); }
+  c.lineCap = 'round'; for (const q of [[[.16, 40], [.2, 24], [.27, 9]], [[.42, -40], [.46, -24], [.44, -8]], [[.62, 38], [.67, 19], [.66, 0]], [[.74, -36], [.77, -18], [.75, -3]]]) { const f = q.map(([t, x]) => at(t, x)); line(f.map(([x, y]) => [x + D[0] * 4, y + D[1] * 4])); stroke(CL.shade, 9, .9); line(f); stroke(CL.ink, 2.6, .85); }
+  c.restore();
+  const T = [[.83, 28], [.93, 28], [1.03, 25]], ci = T.map(([t, x]) => at(t, x)), co = T.map(([t, x]) => at(t, -x)), end = [at(1.03, 25), at(1.055, 0), at(1.03, -25)], top = [at(.83, 28), at(.858, 0), at(.83, -28)]; c.beginPath(); poly(c, [...ci, end[1], ...[...co].reverse(), top[1]]); c.closePath(); stroke(CL.ink, LW * 2); c.fillStyle = CL.shade; c.fill();
+  c.save(); c.clip(); line(ci); stroke(CL.dark, 20, .75); for (let x = -.72; x < .8; x += .24) { c.beginPath(); c.moveTo(...at(.85, 28 * x)); c.lineTo(...at(1.03, 25 * x)); stroke(CL.dark, 1.8, .9); } c.restore(); line(top); stroke(CL.ink, LW * .9);
+  return { W, D };
 }
 window.Arm = { HANDS, Hand, draw: drawArm };
 })();

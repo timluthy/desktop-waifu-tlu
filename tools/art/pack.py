@@ -1,4 +1,4 @@
-# python3 tools/art/pack.py: all parts of the figure (teile/*.png) and her second set of clothes (teile/boss/*.png, made by outfit.py) -> app/assets.js, as webp with their boxes in the units of the figure
+# python3 tools/art/pack.py: all parts of the figure (teile/*.png) and her other clothes (teile/boss/*.png, made by outfit.py, teile/claude/*.png, made by hoodie.py) -> app/assets.js, as webp with their boxes in the units of the figure
 # S: standing, W: walking, C: crossed arms, O: sitting. The pictures share one canvas (2304 x 3072, twice the size of the drawing), the ones for sitting have their own.
 import json,io,base64,os,numpy as np,cv2; from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); A=HERE+'/teile/'; OUT=os.path.join(HERE,'..','..','app','assets.js')
@@ -24,16 +24,18 @@ names={'S':['hairB','face','hairF','back','legL','legR','upL','upR','dress','low
 def fringe(i):
     # light specks of the old background along dark outlines
     a=i[...,3]; L=np.where(a>0,lum(i),255.); edge=(a>0)&(cv2.erode(np.where(a>0,255,0).astype(np.uint8),disk(3))==0); near=cv2.erode(L.astype(np.float32),disk(4))<95; white=(i[...,:3].min(2)>196)&edge&near; o=i.copy(); m=dil(white,1)&edge&near&(L>120); o[m,3]=0; return o
+SETS=['boss','claude'] # further clothes: made by outfit.py and hoodie.py
 def one(q):
-    g,n=q; old=rda(A+g+'_'+n+'.png'); mode=g if g in 'WO' else None; first=fringe(match(old,mode)); ys,xs=np.where(first[...,3]>6); x0,x1,y0,y1=max(xs.min()-3,0),min(xs.max()+4,old.shape[1]),max(ys.min()-3,0),min(ys.max()+4,old.shape[0])
-    k=n if g=='S' else g.lower()+n[0].upper()+n[1:]; more=A+'boss/'+g+'_'+n+'.png'
+    g,n=q; old=rda(A+g+'_'+n+'.png'); mode=g if g in 'WO' else None; first=fringe(match(old,mode)); more={(s,m):match(rda(p),mode,old) for s in SETS for m in ('','M') for p in [A+s+'/'+g+'_'+n+m+'.png'] if os.path.exists(p)} # M: mirror writing
+    ys,xs=np.where(np.maximum.reduce([first[...,3],*(i[...,3] for i in more.values())])>6); x0,x1,y0,y1=max(xs.min()-3,0),min(xs.max()+4,old.shape[1]),max(ys.min()-3,0),min(ys.max()+4,old.shape[0]) # every set has the same box
+    k=n if g=='S' else g.lower()+n[0].upper()+n[1:]
     b=[x0/2-40,y0/2-60,x1/2-40,y1/2-60] if g=='O' else [1.125*x0/2-137.5,1.125*y0/2-4.85,1.125*x1/2-137.5,1.125*y1/2-4.85]
     def webp(i): f=io.BytesIO(); Image.fromarray(i[y0:y1,x0:x1]).save(f,'WEBP',quality=90,method=4); return 'data:image/webp;base64,'+base64.b64encode(f.getvalue()).decode()
-    return k,webp(first),[round(float(v),2) for v in b],webp(match(rda(more),mode,old)) if os.path.exists(more) else None
+    return k,webp(first),[round(float(v),2) for v in b],{(s,k+m):webp(i) for (s,m),i in more.items()}
 from multiprocessing import Pool
-cv2.setNumThreads(1); A_,P_,B_={},{},{}
+cv2.setNumThreads(1); A_,P_,B_={},{},{s:{} for s in SETS}
 with Pool(4) as pool:
     for k,d,b,e in pool.map(one,[(g,n) for g,ns in names.items() for n in ns],1):
-        A_[k]=d; P_[k]=b; print(k,len(d)//1024,'KB',b,'+',len(e or '')//1024,'KB')
-        if e: B_[k]=e
-open(OUT,'w').write('window.ASSETS='+json.dumps(A_)+';window.PARTS='+json.dumps(P_)+';window.WEAR='+json.dumps({'boss':B_})+';\n'); print(sum(map(len,A_.values()))//1024,'+',sum(map(len,B_.values()))//1024,'KB')
+        A_[k]=d; P_[k]=b; print(k,len(d)//1024,'KB',b,*(f'{s} {len(i)//1024} KB' for (s,_),i in e.items()))
+        for (s,j),i in e.items(): B_[s][j]=i
+open(OUT,'w').write('window.ASSETS='+json.dumps(A_)+';window.PARTS='+json.dumps(P_)+';window.WEAR='+json.dumps(B_)+';\n'); print(sum(map(len,A_.values()))//1024,*(f'+ {s} {sum(map(len,B_[s].values()))//1024}' for s in SETS),'KB')

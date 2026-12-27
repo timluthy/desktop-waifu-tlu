@@ -1,5 +1,5 @@
-const { app, BrowserWindow, ipcMain, screen, utilityProcess } = require('electron');
-const fs = require('fs'), path = require('path'), World = require('./app/world.js'), Tie = require('./app/tie.js'), windows = require('./windows.js');
+const { app, BrowserWindow, dialog, ipcMain, screen, shell, utilityProcess } = require('electron');
+const fs = require('fs'), path = require('path'), World = require('./app/world.js'), Tie = require('./app/tie.js'), windows = require('./windows.js'), { Claude } = require('./claude.js');
 const file = () => path.join(app.getPath('userData'), 'position.json');
 let playing = null; // what Spotify, the browser, ... play right now
 function listen(tries = 0) { const p = utilityProcess.fork(path.join(__dirname, 'media.js'), [], { serviceName: 'Musik' }); p.on('message', m => { playing = m; if (!win.isDestroyed()) win.webContents.send('media', m); }); p.on('exit', code => { if (code && tries < 3) setTimeout(listen, 20000, tries + 1); }); }
@@ -17,7 +17,7 @@ app.whenReady().then(() => {
   world.x = Number.isFinite(state.x) ? state.x : wa.x + wa.width * .78 - world.cx; world.y = Number.isFinite(state.y) ? state.y : wa.y - world.h * .6;
   const a = world.area(); world.x = Math.min(Math.max(world.x, a.x - world.w * .2), a.x + a.width - world.w * .8); world.y = Math.min(world.y, a.y + a.height - world.feet); // a screen may be gone since last time
   win = new BrowserWindow({ x: Math.round(world.x), y: Math.round(world.y), width: world.w, height: world.h, ...clear, webPreferences: { ...page, autoplayPolicy: 'no-user-gesture-required' } });
-  win.setAlwaysOnTop(true, 'screen-saver'); win.setIgnoreMouseEvents(true);
+  win.setAlwaysOnTop(true, 'screen-saver'); win.setIgnoreMouseEvents(true); win.webContents.on('will-navigate', e => e.preventDefault()); win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); // a file dropped on her must not replace the page
   win.loadFile(path.join(__dirname, 'app', 'index.html')); let ready = false; ipcMain.on('gravity', (_e, on) => { world.gravity = on; ready = true; }); win.once('ready-to-show', () => win.showInactive()); listen();
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, () => { world.areas = areas(); });
   let listAt = 0, shown = '', last = '', stamp = 0, beat = 0, ahead = null;
@@ -63,4 +63,12 @@ ipcMain.on('size', (_e, pct) => { if (!(pct >= 70 && pct <= 130)) return; state.
 ipcMain.handle('autostart', (_e, toggle) => { if (process.platform !== 'win32') return false; const on = app.getLoginItemSettings().openAtLogin; if (toggle) app.setLoginItemSettings({ openAtLogin: !on }); return app.getLoginItemSettings().openAtLogin; });
 ipcMain.handle('media', () => playing);
 ipcMain.on('quit', () => app.quit());
+// ---- the Claude button: what you type goes to the Claude Code on this PC, see claude.js
+let claude = null; const bridge = () => claude ??= new Claude(e => { if (!win.isDestroyed()) win.webContents.send('claude', e); }, path.join(app.getPath('userData'), 'claude.json'));
+ipcMain.handle('claude', async (_e, what, a, b) => {
+  const c = bridge(); if (what === 'look') return c.look(); if (what === 'send') { c.send(a); return; } if (what === 'answer') return c.answer(a, b); if (what === 'stop') return c.stop(); if (what === 'new') return c.fresh(); if (what === 'login') return c.login();
+  if (what === 'focus') return win.focus(); if (what === 'leave') return win.blur(); if (what === 'help') return shell.openExternal('https://code.claude.com/docs/en/quickstart');
+  if (what === 'folder') { const r = await dialog.showOpenDialog(win, { title: 'In welchem Ordner soll sie arbeiten?', buttonLabel: 'Diesen Ordner', defaultPath: c.look().folder || app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? c.look() : c.use(r.filePaths[0]); }
+});
+app.on('before-quit', () => claude?.stop());
 app.on('window-all-closed', () => app.quit());

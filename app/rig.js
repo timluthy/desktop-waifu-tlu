@@ -13,6 +13,7 @@ const arm = (S, E, W, H) => { const m = E[0] < MID ? -1 : 1, d = (a, b) => Math.
 const STAND = [arm(px(462, 305), px(443.4, 537.3), px(399.2, 715.9), px(412, 838)), arm(px(696, 306), px(711.6, 533.3), px(755.8, 711.9), px(743, 834))];
 const STRIDE = [arm(wx(452, 292), wx(425, 548), wx(352, 712), wx(350, 826)), arm(wx(722, 306), wx(735, 548), wx(790, 700), wx(785, 812))];
 const BARE = [[26, 25], [26, 25], [31, 27.5], [33, 25.5]]; // half the width of the painted upper arms without sleeves where the drawn arm goes on: standing left and right, walking near and far
+const TIGHT = { boss: 1 }; // clothes without a skirt
 const HIP = [px(500, 700), px(657, 697)], KNEE = [px(496, 985), px(659, 985)], ANKLE = [px(474, 1265), px(681, 1261)];
 // legs of the walking pose: near and far leg, brought to the same length
 const leg = (H, K, A, z) => { const s = p => [H[0] + (p[0] - H[0]) * z, H[1] + (p[1] - H[1]) * z], k = s(K), a = s(A); return { H, K: k, A: a, z, l1: Math.hypot(k[0] - H[0], k[1] - H[1]), l2: Math.hypot(a[0] - k[0], a[1] - k[1]), t1: Math.atan2(H[0] - k[0], k[1] - H[1]), t2: Math.atan2(k[0] - a[0], a[1] - k[1]) }; };
@@ -53,7 +54,7 @@ class Rig {
     const gl = this.gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
     if (!gl) throw new Error('WebGL ist nicht verfügbar');
     // Pose, written by the behaviour code. stand: 1 her feet carry her, 0 the seat. sit, walk, cross: how much of the painted pose shows, 0 to 1
-    this.p = { yaw: 0, pitch: 0, roll: 0, lean: 0, lookX: 0, lookY: 0, open: 1, happy: 0, mouth: 0, mouthO: 0, blush: 0, winkL: 0, winkR: 0, grin: 0, throne: 0, crown: 0, shades: 0, peer: 0, held: ['', ''], tape: 0, strip: 0, mark: 0, cuffs: 0, cuffA: 0, whirl: 0, swing: 0, take: 0, hug: 0, worn: 0, key: -1, win: [0, 0], sly: 0, frown: 0, sad: 0, brow: 0, tongue: 0, eyes: '', legL: 0, legR: 0, kickL: 0, kickR: 0, tilt: 0, squash: 0, breath: 0, wind: 0, bodyY: 0, stand: 0, flare: 0,
+    this.p = { yaw: 0, pitch: 0, roll: 0, lean: 0, lookX: 0, lookY: 0, open: 1, happy: 0, mouth: 0, mouthO: 0, blush: 0, winkL: 0, winkR: 0, grin: 0, laptop: 0, throne: 0, crown: 0, shades: 0, peer: 0, held: ['', ''], tape: 0, strip: 0, mark: 0, cuffs: 0, cuffA: 0, whirl: 0, swing: 0, take: 0, hug: 0, worn: 0, key: -1, win: [0, 0], sly: 0, frown: 0, sad: 0, brow: 0, tongue: 0, eyes: '', legL: 0, legR: 0, kickL: 0, kickR: 0, tilt: 0, squash: 0, breath: 0, wind: 0, bodyY: 0, stand: 0, flare: 0,
       sit: 0, walk: 0, cross: 0, dir: 1, phase: 0, step: 1, run: 0, hipX: 0, hipY: 0, hipR: 0, shrug: 0, slip: 0, feet: [0, 1].map(() => ({ x: 0, y: 0, r: 0, k: 0, sx: 0, sy: 0 })), // feet: shift of the ankle, turn of the foot, sideways bend of the knee, catching up after a landing
       arms: [0, 1].map(() => ({ u: 1.6, e: 12.3, h: -19.9, kind: 'relax', z: 1, rest: 0, art: 1 })) }; // u, e, h: degrees outwards at shoulder, elbow, wrist; z: 0 behind the dress, 1 in front, 2 in front of the face; rest: hands on the seat; art: painted forearm
     this.hair1 = new Spring(62, 7); this.hair2 = new Spring(40, 5); this.hairY = new Spring(95, 8); this.cloth = new Spring(70, 7.5); this.hem = new Spring(110, 9); this.g = { x: 0, y: 0, r: 0, l: 0 }; this.wl = []; this.cuffs = new Cuffs(); this.where = 'belt'; this.gap = [0, 0]; this.late = 0; this.drawn = null; this.outfit = ''; this.had = [0, 0]; this.done = new Set(); this.sets = {}; this.old = []; this.warm = []; this.due = []; this.wipe = null; this.tight = 0; // tight: 1 leggings, 0 skirt
@@ -89,11 +90,12 @@ class Rig {
       face: part('face', 18, 20, (x, y) => this.head(x, y, 1, 0)), hair: part('hairF', 44, 40, (x, y) => this.head(x, y, 1.12, 1)),
       throne: this.mesh(this.tc, Props.THRONE, 2, 2, (x, y) => { const k = this.p.throne, z = 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; return [MID + (x - MID) * mix(.55, 1, Math.min(1, k * 1.6)), VIEW.feet - (VIEW.feet - y) * z]; }), // it pops up out of the floor
       crown: this.mesh(this.kc, CROWN, 4, 4, (x, y) => { const k = 1 - this.p.crown; return this.head(x, y - 130 * k * k, 1.25, 0); }),
+      laptop: this.mesh(this.pc = document.createElement('canvas'), Props.LAPTOP, 6, 4, (x, y) => { const k = this.p.laptop, z = k < 1 ? 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2 : 1, q = this.trunk(MID + (x - MID) * z, 628 + (y - 610) * z + (1 - k) * 26); return this.whole(...q); }), // she holds it in front of her
       belt: this.mesh(this.bc, BELT, 1, 1, (x, y) => [x + this.hang[0], y + this.hang[1]]),
       features: this.features = this.mesh(this.fc, FACE, 14, 10, (x, y) => this.head(x, y, 1.05, 0)),
     };
     this.quad = this.mesh(null, [VIEW.x, VIEW.y, VIEW.x + VIEW.w, VIEW.y + VIEW.h], 1, 1, id); this.fbo = gl.createFramebuffer();
-    this.layers = Object.values(L).flat(); this.hands = [new Arm.Hand(), new Arm.Hand()]; this.line = []; this.shrink(); this.stage(); this.hits = { '': this.buildHit() }; this.hit = this.hits['']; this.prepare('boss');
+    this.layers = Object.values(L).flat(); this.hands = [new Arm.Hand(), new Arm.Hand()]; this.line = []; this.shrink(); this.stage(); this.hits = { '': this.buildHit() }; this.hit = this.hits['']; this.prepare('boss').then(() => this.prepare('claude'));
   }
   /** map: where a point of the picture belongs; to: shifts towards other poses; k: 0 to 1, which of two opacities counts at this height */
   mesh(src, box, nx, ny, fn, { map = id, to = [], k = () => 0, skip } = {}) {
@@ -112,10 +114,10 @@ class Rig {
     for (const [n, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, src && !(src instanceof HTMLCanvasElement) ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, n, v);
     return tex;
   }
-  // ---- clothes: every layer can have a second picture, exactly as big as the first one. It is made ready in the background, so changing takes no time
+  // ---- clothes: every layer can have further pictures, exactly as big as the first one. It is made ready in the background, so changing takes no time
   prepare(name) {
     const all = window.WEAR?.[name]; if (!all) return Promise.resolve(); return this.sets[name] ??= (async () => {
-      for (const l of this.layers) if (all[l.name]) { const i = new Image(); i.src = all[l.name]; await i.decode(); l.wear ??= { '': { src: l.src, tex: l.tex } }; l.wear[name] = { src: i, tex: this.texture(i) }; this.old.push(l.wear[name]); }
+      for (const l of this.layers) if (all[l.name]) { const i = new Image(); i.src = all[l.name]; await i.decode(); l.wear ??= { '': { src: l.src, tex: l.tex } }; l.wear[name] = { src: i, tex: this.texture(i) }; this.old.push(l.wear[name]); if (all[l.name + 'M']) { const j = new Image(); j.src = all[l.name + 'M']; await j.decode(); this.old.push(l.wear[name].alt = { src: j, tex: this.texture(j) }); } } // alt: the same with mirror writing, so words can be read when she walks to the other side
       this.due.push(name);
     })();
   }
@@ -125,8 +127,8 @@ class Rig {
   /** the graphics card fetches a picture only when it is drawn: one triangle behind a scissor of one pixel, fully transparent */
   touch() { const gl = this.gl, m = this.warm.pop(); if (!m) return; gl.uniform2f(this.uA, 0, 0); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0); gl.disable(gl.SCISSOR_TEST); }
   /** while she changes: k 0 (below her feet) to 1 (above her head) says how far the line of light has come. Below it she already wears the other set */
-  change(name, k) { if (this.wipe?.to !== name) this.wipe = { to: name, small: this.sleeves(name) }; this.wipe.k = k; const z = ss(.4, .6, k); this.tight = name ? Math.max(z, this.outfit ? 1 : 0) : 1 - z; }
-  wear(name) { this.wipe = null; this.outfit = name; this.tight = name ? 1 : 0; for (const l of this.layers) if (l.wear) ({ src: l.src, tex: l.tex } = l.wear[name] || l.wear['']); this.small = this.sleeves(name); this.hit = this.hits[name] || this.hits['']; }
+  change(name, k) { if (this.wipe?.to !== name) this.wipe = { to: name, small: this.sleeves(name) }; this.wipe.k = k; const z = ss(.4, .6, k); this.tight = mix(TIGHT[this.outfit] || 0, TIGHT[name] || 0, z); }
+  wear(name) { this.wipe = null; this.outfit = name; this.tight = TIGHT[name] || 0; for (const l of this.layers) if (l.wear) { const q = l.wear[name] || l.wear['']; l.src = q.src; l.tex = q.tex; l.alt = q.alt; } this.small = this.sleeves(name); this.hit = this.hits[name] || this.hits['']; }
   // textures are scaled to the display size first, so thin lines don't shimmer
   upload(m) {
     const gl = this.gl; let s = m.src;
@@ -140,16 +142,16 @@ class Rig {
   resize(w, h) {
     if (this.canvas.width === w && this.canvas.height === h) return;
     this.canvas.width = w; this.canvas.height = h; this.gl.viewport(0, 0, w, h);
-    if (this.layers) { this.old = []; for (const l of this.layers) if (!l.live) { this.upload(l); for (const k in l.wear) if (l.wear[k].tex !== l.tex) this.old.push(l.wear[k]); } } // old: textures that still have the wrong size
+    if (this.layers) { this.old = []; for (const l of this.layers) if (!l.live) { this.upload(l); for (const k in l.wear) { if (l.wear[k].tex !== l.tex) this.old.push(l.wear[k]); if (l.wear[k].alt) this.old.push(l.wear[k].alt); } } } // old: textures that still have the wrong size
     this.stage(); this.shrink();
   }
   shrink() { // everything that is drawn live, in display size
     if (!this.img) return; const z = this.fz = clamp(this.canvas.height / VIEW.h * 2, .5, 4); this.fc.width = Math.round((FACE[2] - FACE[0]) * z); this.fc.height = Math.round((FACE[3] - FACE[1]) * z);
     this.small = this.sleeves(this.outfit);
     const once = (c, b, f) => { const k = clamp(this.canvas.height / VIEW.h * 1.25, .3, 2); c.width = Math.ceil((b[2] - b[0]) * k); c.height = Math.ceil((b[3] - b[1]) * k); const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); f(x); this.done.add(c); }; // the throne and the crown are painted once, when they are needed
-    this.done = new Set(); this.make = { throne: () => once(this.tc, Props.THRONE, Props.throne), crown: () => once(this.kc, CROWN, x => { x.translate(500, 42); x.rotate(-.1); x.scale(.86, .86); Props.crown(x); }) };
+    this.done = new Set(); this.make = { laptop: () => once(this.pc, Props.LAPTOP, Props.laptop), throne: () => once(this.tc, Props.THRONE, Props.throne), crown: () => once(this.kc, CROWN, x => { x.translate(500, 42); x.rotate(-.1); x.scale(.86, .86); Props.crown(x); }) };
   }
-  /** paints the throne or the crown, if that has not been done in this size */
+  /** paints the laptop, the throne or the crown, if that has not been done in this size */
   need(k) { const l = this.L[k]; if (!this.done.has(l.src)) { this.make[k](); this.upload(l); } return l; }
   sleeves(name) { // the ends of both sleeves, small, for the arms that are drawn live
     const k = clamp(this.canvas.height / VIEW.h * 1.25 / 1.78 * 1.2, .2, 1); return ['cuffL', 'cuffR'].map((n, i) => { const l = this.L?.cuff[i], s = l?.wear?.[name]?.src || l?.src || this.img[n], d = document.createElement('canvas'); d.width = Math.round(s.width * k); d.height = Math.round(s.height * k); const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, d.width, d.height); return d; });
@@ -254,10 +256,10 @@ class Rig {
     const A = this.p.arms[i], l = this.L.arm[i], c = l.src, k = this.armK = clamp(this.canvas.height / VIEW.h * 1.25, .3, 2), b = l.box, x = c.getContext('2d'), d = STAND[i], r = this.reach(i), { m, S, E, al, hd, len } = r; let { W } = r;
     if (paint) {
       const w = Math.ceil((b[2] - b[0]) * k), h = Math.ceil((b[3] - b[1]) * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); x.imageSmoothingQuality = 'high'; const z = this.wipe, next = z && this.whole(...E)[1] > VIEW.y + VIEW.h * (1 - z.k), sleeve = (next ? z.small : this.small)[i], g = BARE[2 + (this.p.dir > 0 ? i : 1 - i)], bare = (next ? z.to : this.outfit) ? BARE[i].map((v, n) => mix(v, g[n], this.m.w)) : null, q = PARTS['cuff' + 'LR'[i]], cuffs = i && this.p.cuffs > .02 && this.where === 'hand', H = this.cuffs, hug = this.p.hug > .5, worn = this.where === 'wrists' && this.p.cuffs > .02, two = i && worn && this.shut > .5;
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); x.imageSmoothingQuality = 'high'; const z = this.wipe, next = z && this.whole(...E)[1] > VIEW.y + VIEW.h * (1 - z.k), sleeve = (next ? z.small : this.small)[i], g = BARE[2 + (this.p.dir > 0 ? i : 1 - i)], has = next ? z.to : this.outfit, bare = has === 'boss' ? BARE[i].map((v, n) => mix(v, g[n], this.m.w)) : null, q = PARTS['cuff' + 'LR'[i]], cuffs = i && this.p.cuffs > .02 && this.where === 'hand', H = this.cuffs, hug = this.p.hug > .5, worn = this.where === 'wrists' && this.p.cuffs > .02, two = i && worn && this.shut > .5;
       if (worn && !i) H.draw(x, k, this.p.cuffs, false, this.spot, 'one'); if (two) H.draw(x, k, this.p.cuffs, false, this.spot, 'two');
       if (this.p.strip) this.paintStrip(x, r, i); if (this.p.held[i]) this.paintHeld(x, r, i); else this.had[i] = 0; if (cuffs) { H.draw(x, k, this.p.cuffs, false, this.spot); if (hug) H.draw(x, k, this.p.cuffs, true, this.spot, 'ring'); }
-      ({ W } = Arm.draw(x, { S, E, m, a: al, bend: A.u + A.e - A.u - 3, len, wrist: A.h * RAD, hand: this.hands[i], lw: Math.max(1.45, .85 / k), bare }, c => { c.save(); c.translate(...S); c.rotate(-m * (A.u + 3 - d.ua) * RAD); c.scale(1, A.up ?? 1); c.translate(-d.S[0], -d.S[1]); c.drawImage(sleeve, q[0], q[1], q[2] - q[0], q[3] - q[1]); c.restore(); }));
+      ({ W } = Arm.draw(x, { S, E, m, a: al, bend: A.u + A.e - A.u - 3, len, wrist: A.h * RAD, hand: this.hands[i], lw: Math.max(1.45, .85 / k), bare, long: has === 'claude' ? { stripe: (this.m.w > .5 && this.p.dir < 0 ? 1 - i : i) === 1 } : null }, c => { c.save(); c.translate(...S); c.rotate(-m * (A.u + 3 - d.ua) * RAD); c.scale(1, A.up ?? 1); c.translate(-d.S[0], -d.S[1]); c.drawImage(sleeve, q[0], q[1], q[2] - q[0], q[3] - q[1]); c.restore(); }));
       if (cuffs) H.draw(x, k, this.p.cuffs, true, this.spot, hug ? 'rest' : '');
       if (worn && !i) H.draw(x, k, this.p.cuffs, true, this.spot, 'one'); if (two) H.draw(x, k, this.p.cuffs, true, this.spot, 'two'); else if (i && worn) for (const f of [false, true]) H.draw(x, k, this.p.cuffs, f, this.spot, 'rest');
       if (this.p.key === i && this.hands[i].side < -.3) this.paintKey(x, r, i);
@@ -344,10 +346,10 @@ class Rig {
         for (let i = 0; i < R.length; i += 2) { let x = R[i], y = R[i + 1]; for (const [d, k] of sh) { x += d[i] * k; y += d[i + 1] * k; } const q = l.fn(x, y); P[i] = q[0]; P[i + 1] = q[1]; }
         gl.bindBuffer(gl.ARRAY_BUFFER, l.pb); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW);
       }
-      gl.uniform2f(this.uA, a, b); gl.uniform2f(this.uG, cut, z && l !== this.quad ? 28 / H : 0); gl.bindTexture(gl.TEXTURE_2D, l.tex);
+      gl.uniform2f(this.uA, a, b); gl.uniform2f(this.uG, cut, z && l !== this.quad ? 28 / H : 0); const side = q => p.dir < 0 && q.alt ? q.alt.tex : q.tex; gl.bindTexture(gl.TEXTURE_2D, side(l));
       for (const [b2, at, n] of [[l.pb, this.aP, 2], [l.ub, this.aUV, 2], [l.kb, this.aK, 1]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.vertexAttribPointer(at, n, gl.FLOAT, false, 0, 0); }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, l.ib); const go = () => gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, 0), next = z && l.wear?.[z.to]; if (!next) return go();
-      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, cut, W, H - cut); go(); gl.scissor(0, 0, W, cut); gl.bindTexture(gl.TEXTURE_2D, next.tex); go(); gl.disable(gl.SCISSOR_TEST);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, cut, W, H - cut); go(); gl.scissor(0, 0, W, cut); gl.bindTexture(gl.TEXTURE_2D, side(next)); go(); gl.disable(gl.SCISSOR_TEST);
     };
     const group = (a, f) => { // several layers fade as one picture
       if (a < .004) return; if (a > .996) return f(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.clear(gl.COLOR_BUFFER_BIT); f(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -361,7 +363,7 @@ class Rig {
     for (const i of [0, 1]) draw(L.up[i], top); draw(L.dress, top, low); if (sit) group(sit, () => draw(L.oSkirt)); if (w < .5) { if (c < .5) belt(); arms(1); } if (c) group(show(c) * hide(w), () => draw(L.cTop)); if (w < .5 && c >= .5) belt();
     if (w) group(show(w), () => { const [n, f] = p.dir > 0 ? [0, 1] : [1, 0]; draw(L.wBack); draw(L.wLow[1], p.arms[f].art); draw(L.wUp[1]); draw(L.wCuff); draw(L.wLeg[1]); draw(L.wLeg[0]); draw(L.wDress); if (w >= .5) belt(); draw(L.wLow[0], p.arms[n].art); draw(L.wUp[0]); });
     if (w >= .5) for (const i of [0, 1]) if (art[i] && p.arms[i].z < 2) draw(L.arm[i]);
-    draw(L.face); draw(L.hair); draw(L.features); if (p.crown > .01) draw(this.need('crown'), Math.min(1, p.crown * 3)); if (at === 'cap') draw(L.belt, p.cuffs); arms(2); this.touch();
+    draw(L.face); draw(L.hair); draw(L.features); if (p.crown > .01) draw(this.need('crown'), Math.min(1, p.crown * 3)); if (p.laptop > .01) draw(this.need('laptop'), Math.min(1, p.laptop * 3)); if (at === 'cap') draw(L.belt, p.cuffs); arms(2); this.touch();
   }
   buildHit(name = '') { // one map per figure; the arms are tested as lines
     const pic = {}; for (const l of this.layers) if (l.name) pic[l.name] = l.wear?.[name]?.src || this.img[l.name];

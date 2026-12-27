@@ -202,5 +202,5 @@ Object.assign(ACTS, {
   stuck: { len: 90, arm: WORN, body: t => { const pull = tug(t); return { shrug: .3 + pull * .7, dip: .05 + pull * .24, knees: .6, hip: w(t * 1.7, 9), roll: w(t * 1.7, .04) + pull * .035 * (Math.floor(t / 3.3) % 2 ? -1 : 1), pitch: pull * .25, shut: pull > .55 ? 1 : 0 }; } },
   shuffle: { len: 1, arm: () => BACK, body: t => ({ roll: w(t * 9, .04), hip: w(t * 9, 8), brow: .4 }) }, keys: { len: 60, sly: 1, arm: (t, x, i) => [22, 138 + w(t * 2.6 + i * Math.PI, 5), 2, 'fist', 2, 0, .62, .94], body: t => ({ roll: w(t * 2.6, .035), hip: w(t * 1.3, 8), brow: .4 }) }, reveal: { len: 3, arm: (t, x, i) => [22, 138, i === C.open ? 8 : 2, i === C.open ? 'open' : 'fist', 2, 0, .62, .94], body: () => C.right ? { shrug: .5, pitch: .2 } : { roll: .06, hip: 10, smile: .3 } },
 });
-return { C, seated, rise, police, toggle, question, chase, step, look, sly, chat, play, poke, pat, brush, click, steal, ready, launch, arrest, freed, WORN, page, order, stamps };
+return { C, stop, seated, rise, police, toggle, question, chase, step, look, sly, chat, play, poke, pat, brush, click, steal, ready, launch, arrest, freed, WORN, page, order, stamps };
 };

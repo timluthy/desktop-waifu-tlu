@@ -71,5 +71,14 @@ function card(c, colors) { c.rotate(.07); shape(c, ramp(c, -50, -170, 60, 10, co
 /** the print of her stamp as a picture for the page */
 const SPECKS = Array.from({ length: 60 }, (_, i) => { const r = n => (Math.sin(i * 127.1 + n * 311.7) * 43758.5453) % 1; return `<circle cx="${(Math.abs(r(1)) * 220).toFixed(1)}" cy="${(Math.abs(r(2)) * 120).toFixed(1)}" r="${(.6 + Math.abs(r(3)) * 2.1).toFixed(1)}"/>`; }).join('');
 const print = (a, b, color) => `<svg viewBox="0 0 220 120"><defs><mask id="ink"><rect width="220" height="120" fill="#fff"/><g fill="#000">${SPECKS}</g></mask></defs><g opacity=".92"><rect x="5" y="5" width="210" height="110" rx="17" fill="#fff" opacity=".82"/><g mask="url(#ink)" fill="${color}" stroke="${color}"><rect x="7" y="7" width="206" height="106" rx="15" fill="none" stroke-width="7"/><rect x="17" y="17" width="186" height="86" rx="8" fill="none" stroke-width="2.6"/><g stroke="none" font-family="'Segoe UI Black','Arial Black',Impact,sans-serif" font-weight="900" text-anchor="middle"><text x="110" y="57" font-size="37" textLength="150" lengthAdjust="spacingAndGlyphs">${a}</text><text x="110" y="93" font-size="33" textLength="120" lengthAdjust="spacingAndGlyphs">${b}</text></g></g></g></svg>`;
-window.Props = { THRONE, throne, crown, shades, HAND, print };
+/** her laptop, seen from behind: the lid leans towards the viewer */
+const LAPTOP = [380, 446, 660, 646], RAYS = [30, 26];
+function laptop(c) {
+  shape(c, ramp(c, 0, 616, 0, 640, ['#6d5565', '#33232e']), 6, () => { c.beginPath(); c.roundRect(396, 616, 248, 20, 8); });
+  shape(c, ramp(c, 0, 452, 0, 622, ['#4d3a48', '#35262f', '#2a1d26']), 7, () => { c.beginPath(); c.moveTo(402, 456); c.lineTo(638, 456); c.quadraticCurveTo(650, 456, 649, 468); c.lineTo(641, 612); c.quadraticCurveTo(640, 622, 630, 622); c.lineTo(410, 622); c.quadraticCurveTo(400, 622, 399, 612); c.lineTo(391, 468); c.quadraticCurveTo(390, 456, 402, 456); c.closePath(); });
+  c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#e47494'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(402, 470); c.lineTo(410, 608); c.lineTo(630, 608); c.lineTo(638, 470); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 5; c.beginPath(); c.moveTo(418, 466); c.lineTo(560, 466); c.stroke();
+  c.save(); c.translate(520, 538); c.strokeStyle = '#f0825f'; c.lineWidth = 7; for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(0, -5); c.lineTo(0, -RAYS[i % 2]); c.stroke(); } c.restore();
+  c.save(); c.translate(604, 584); c.rotate(.2); shape(c, '#ff8ab5', 4, () => heart(c, 0, 0, 14)); c.restore(); c.save(); c.translate(434, 498); c.rotate(-.16); shape(c, '#fff3f7', 4, () => { c.beginPath(); c.moveTo(-15, 12); c.quadraticCurveTo(-19, -4, -14, -16); c.lineTo(-6, -9); c.lineTo(6, -9); c.lineTo(14, -16); c.quadraticCurveTo(19, -4, 15, 12); c.quadraticCurveTo(0, 19, -15, 12); c.closePath(); }); c.fillStyle = '#4a3340'; for (const x of [-6, 6]) { c.beginPath(); c.arc(x, 1, 2.2, 0, TAU); c.fill(); } c.restore();
+}
+window.Props = { LAPTOP, laptop, THRONE, throne, crown, shades, HAND, print };
 })();

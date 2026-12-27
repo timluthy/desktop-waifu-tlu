@@ -20,7 +20,7 @@ const show = e => { const v = +e.value; e.style.setProperty('--v', `calc(9px + (
 const label = () => {
   const on = (q, v) => menu.querySelectorAll(q).forEach(b => { const o = v(b); b.classList.toggle('on', o); b.setAttribute(b.dataset.t ? 'aria-selected' : 'aria-pressed', o); });
   menu.querySelectorAll('input').forEach(e => { e.value = RANGE[e.dataset.r][0](); show(e); });
-  for (const [a, v] of Object.entries({ roam, gravity, media: listens, auto })) $(`#menu [data-a=${a}]`)?.setAttribute('aria-checked', !!v);
+  for (const [a, v] of Object.entries({ roam, gravity, media: listens, auto, knob: store.get('claudeKnopf', true) })) $(`#menu [data-a=${a}]`)?.setAttribute('aria-checked', !!v);
   on('[data-a=normal]', () => !S?.mute && !S?.cop); on('[data-a=mute]', () => !!S?.mute); on('[data-a=cop]', () => !!S?.cop); on('[data-o]', b => b.dataset.o === (S?.wears || '')); menu.classList.toggle('duty', !!S?.cop); menu.classList.toggle('mute', !!S?.mute);
   const left = Math.ceil((run.end - Date.now()) / 60000); $('#menu .go').textContent = run.id ? 'Stopp' : 'Start'; if (run.id) $('#menu [data-r=timer]').previousElementSibling.textContent = `noch ${left} Min.`;
 };
@@ -68,7 +68,7 @@ async function say(text, { feel, before = '', buttons, late, note } = {}) {
   keepInside(); let d = 0; if (S.mute) d = 7; else try { d = await play(text); } catch { /* sound broken: she still moves her mouth */ } if (d < 0 || mine !== turn) return; if (!d) { d = clamp(text.length * .065, .7, 8); S.talk = T + d; } mimic(MOOD[text], d);
   bubbleT = setTimeout(() => { if (mine !== turn) return; hush(); if (buttons) late?.(); }, buttons ? 28000 : d * 1000 + 1500);
 }
-const suits = t => S.wears !== 'boss' || !/vom Rock|Kleid|Schleife/.test(t);
+const suits = t => !S.wears || !(S.wears === 'boss' ? /vom Rock|Kleid|Schleife/ : /Kleid|Schleife/).test(t);
 const line = (k, o) => { const t = LINES[k][o?.only] || fresh(LINES[k].filter(suits)), a = WORDS[t] || ACT[k], g = a && pick(a); if (a) act(S.mute && g === 'kiss' ? 'shy' : g); return say(t, o); };
 function feeling(f) {
   if (!busyArms() && FEEL[f] && Math.random() < .7) act(pick(FEEL[f]));
@@ -94,11 +94,11 @@ const SIGNS = {
 // Normal and Mommy mode each remember what she wears; you choose it in the menu
 const CLOSET = { normal: store.get('outfit', ''), mommy: store.get('outfitMommy', 'boss') };
 const RING = [0, 1].map(i => { const e = document.createElement('div'); e.className = 'ring ' + ['back', 'front'][i]; stage[i ? 'append' : 'prepend'](e); return e; });
-function dress(name = S.mute ? '' : CLOSET[S.cop ? 'mommy' : 'normal']) { // with the tape it is always the dress
+function dress(name = dev.wears() ? 'claude' : S.mute ? '' : CLOSET[S.cop ? 'mommy' : 'normal']) { // at the Claude panel the hoodie, with the tape otherwise always the dress
   if ((S.wears || '') === name) return; if (rig.wipe) rig.wear(rig.wipe.to); S.wears = name; S.dressT = undefined;
   rig.ready(name).catch(() => {}).then(() => { if (S.wears === name) { S.dressT = T; S.spark = 0; sfx('bling'); } });
 }
-function choose(name) { CLOSET[S.cop ? 'mommy' : 'normal'] = name; store.set(S.cop ? 'outfitMommy' : 'outfit', name); if ((S.wears || '') === name) return; S.showOff = true; hush(); dress(); label(); }
+function choose(name) { dev.C.own = true; CLOSET[S.cop ? 'mommy' : 'normal'] = name; store.set(S.cop ? 'outfitMommy' : 'outfit', name); if ((S.wears || '') === name) return; S.showOff = true; hush(); dress(); label(); }
 function dressStep() { // every picture
   if (S.dressT === undefined) return; const x = (T - S.dressT) / 1.05, k = ss(-.06, 1.02, x), on = ss(0, .1, x) * ss(1, .86, x); for (const e of RING) { e.style.top = (1 - k) * 100 + '%'; e.style.opacity = on; e.style.width = 64 + 16 * Math.sin(Math.PI * k) + '%'; }
   if (x < 1) { rig.change(S.wears, k); if (x > S.spark) { S.spark += .1; fx('\u2726', 'star', 2, .16, .84, 1 - k); } } else { rig.wear(S.wears); S.dressT = undefined; if (S.showOff && !busy() && !S.held && !(S.cop && cop.C.game)) line(S.cop ? 'copLook' : S.wears ? 'look' : 'lookBack'); S.showOff = false; }
@@ -214,7 +214,7 @@ function cursor(x, y) {
     if (last && ny > -.02 && ny < U(256) && (hit(x, y) || hit((x + last[0]) / 2, (y + last[1]) / 2))) { S.pet += Math.abs(dx) / stage.offsetWidth; if (S.pet > 1) { S.pet = .45; pat(); } }
   }
   if (S.cop && last && !down) cop.brush(x, y, dx, dy, T - (S.brushT || 0)); S.brushT = T; last = [x, y]; S.cur = [clamp((nx - .505) * 1.6, -1, 1), clamp((ny - U(170)) * 1.6, -1, 1)];
-  if (!down) { const inMenu = !!document.elementFromPoint(x, y)?.closest('#menu'); if (inMenu || S.sliding) S.menuAt = T; const over = S.sliding || inMenu || hit(x, y) || !!document.elementFromPoint(x, y)?.closest('#bubble.ask'); if (over !== passing) { passing = over; D.interactive(over); } }
+  if (!down) { const inMenu = !!document.elementFromPoint(x, y)?.closest('#menu'); if (inMenu || S.sliding) S.menuAt = T; const over = S.sliding || inMenu || hit(x, y) || !!document.elementFromPoint(x, y)?.closest('#bubble.ask') || dev.over(document.elementFromPoint(x, y)); if (over !== passing) { passing = over; D.interactive(over); } }
 }
 function pat() {
   if (down) return; if (S.sleep) { wake(true); D.rest(false); } active(); if (S.cop && cop.pat()) return; S.happyT = S.petT = T + 1.6; S.blushT = T + 2.6; hearts(2);
@@ -277,7 +277,7 @@ function placeMenu() {
   const z = Math.min(1, (b[2] - b[0] - 8) / 276).toFixed(2); if (menu.style.zoom !== z) menu.style.zoom = z; // only if there is still no room
   menu.style.maxHeight = (b[3] - b[1] - 8) / z + 'px'; const put = (k, at, lo, hi) => { const v = Math.max(lo, Math.min(at, hi)) / z + 'px'; if (menu.style[k] !== v) menu.style[k] = v; }; put('left', S.menu[0] + o[0], b[0] + 4, b[2] - 276 * z - 4); put('top', S.menu[1] + o[1], b[1] + 4, b[3] - menu.getBoundingClientRect().height - 4);
 }
-addEventListener('contextmenu', e => { e.preventDefault(); if (e.target.closest?.('#menu') || S.held || !hit(e.clientX, e.clientY)) return; if (down) { down = null; D.dragEnd(); } const o = APP ? [S.place.left, S.place.top] : [0, 0]; S.menu = [e.clientX - o[0], e.clientY - o[1]]; S.menuAt = T; label(); menu.style.display = 'block'; D.room?.(286); placeMenu(); });
+addEventListener('contextmenu', e => { e.preventDefault(); if (e.target.closest?.('#menu,#dev,#claude') || S.held || !hit(e.clientX, e.clientY)) return; if (down) { down = null; D.dragEnd(); } const o = APP ? [S.place.left, S.place.top] : [0, 0]; S.menu = [e.clientX - o[0], e.clientY - o[1]]; S.menuAt = T; label(); menu.style.display = 'block'; D.room?.(286); placeMenu(); });
 addEventListener('resize', placeMenu); // her window may change after the last word from the desktop
 function closeMenu() { menu.style.display = 'none'; S.sliding = false; }
 addEventListener('blur', closeMenu); addEventListener('keydown', e => { S.menuAt = T; if (e.key === 'Escape') { closeMenu(); hush(); } });
@@ -295,11 +295,11 @@ menu.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const { a, t } = b.dataset; unlocked = true; active(); if (b.dataset.x !== undefined) return closeMenu(); if (t) { tab(t); return placeMenu(); }
   if (S.sleep && a !== 'sleep') { S.sleep = false; D.rest(false); }
   // switches: the menu stays open
-  if (a === 'roam') { roam = !roam; return step2('laufen', roam); } if (a === 'media') { listens = !listens; return step2('musik', listens); } if (a === 'gravity') { gravity = !gravity; D.gravity(gravity); return step2('schwerkraft', gravity); }
+  if (a === 'roam') { roam = !roam; return step2('laufen', roam); } if (a === 'media') { listens = !listens; return step2('musik', listens); } if (a === 'knob') { dev.toggleKnob(); return label(); } if (a === 'gravity') { gravity = !gravity; D.gravity(gravity); return step2('schwerkraft', gravity); }
   if (a === 'auto') { auto = await D.autostart(true); return label(); }
   if (a === 'timer' && run.id) { clearTimeout(run.id); run.id = 0; return label(); }
   // things to do: she starts at once
-  closeMenu(); if (a === 'timer') timer(minutes); if (a === 'chat') line('chat', { feel: 'happy' }); if (a === 'ask') ask(); if (a === 'game') game(); if (a === 'joke') line('joke', { feel: 'happy' }); if (a === 'dance') line('dance', { feel: 'happy' });
+  closeMenu(); if (a === 'claude') dev.open(); if (a === 'timer') timer(minutes); if (a === 'chat') line('chat', { feel: 'happy' }); if (a === 'ask') ask(); if (a === 'game') game(); if (a === 'joke') line('joke', { feel: 'happy' }); if (a === 'dance') line('dance', { feel: 'happy' });
   if (a === 'flirt') S.cop ? flirt('wink', 'copFun') : Math.random() < .7 ? flirt('wink', 'flirt') : flirt('kiss', 'kiss');
   if (a === 'mute' || a === 'normal' && S.mute) silent(a === 'mute' && !S.mute); else if (a === 'cop' || a === 'normal' && S.cop) cop.toggle(!S.cop); if (b.dataset.c) cop.play(b.dataset.c); if (b.dataset.o !== undefined) choose(b.dataset.o);
   if (a === 'jump' && !(S.mode === 'sit' ? D.jump() || D.hopOff() : D.jump())) say('Ich sehe gerade kein Fenster, auf dem ich sitzen kann!', { feel: 'sad' });
@@ -321,13 +321,14 @@ function glide(o, k, target, w, dt, id = k) { const v = SPEED.get(id) || 0, d = 
 const ease = (k, target, speed, dt) => glide(p, k, target, speed * 1.6, dt), toward = (k, on, dt, up, down = up) => { p[k] = clamp(p[k] + (on ? dt / up : -dt / down), 0, 1); };
 let hang = 0, hangV = 0, trail = 0, trailV = 0, sq = 0, sqV = 0, knee = 0, kneeV = 0;
 Object.assign(p, { pivot: V.feet, slip: 0, yell: 0 }); Object.assign(S, { tiltMax: .2, plant: [0, 0], stepAt: -9, air: 0, dip: 0, side: 0, go: 0, both: 0, ph: 0, amp: .5, openE: 1, tiltE: 0, groove: 0, hopY: 0, shut: 0 });
+const occupied = () => menu.style.display === 'block' || dev.engaged();
 function update(t, dt) {
-  T = t; followMedia(); dressStep(); cop.step(t, dt); tapeStep(dt); if (menu.style.display === 'block' && !S.sliding && T - S.menuAt > 12) closeMenu(); const heard = mouth(); if (busy()) active(); const awake = !S.sleep, dizzy = t < S.dizzyT, sulk = t < S.sulkT, sad = t < S.sadT, fk = flirtStep(awake && !S.held && !sulk && !dizzy && !sad && menu.style.display !== 'block' && !S.tp && !cop.C.game); S.pet *= Math.exp(-.7 * dt); S.mood = (S.mood || 0) * Math.exp(-dt / 40); S.no = Math.max(0, (S.no || 0) - dt / 12);
+  T = t; followMedia(); dressStep(); cop.step(t, dt); dev.step(t, dt); tapeStep(dt); if (menu.style.display === 'block' && !S.sliding && T - S.menuAt > 12) closeMenu(); const heard = mouth(); if (busy() || dev.engaged()) active(); const awake = !S.sleep, dizzy = t < S.dizzyT, sulk = t < S.sulkT, sad = t < S.sadT, fk = flirtStep(awake && !S.held && !sulk && !dizzy && !sad && !occupied() && !S.tp && !cop.C.game); S.pet *= Math.exp(-.7 * dt); S.mood = (S.mood || 0) * Math.exp(-dt / 40); S.no = Math.max(0, (S.no || 0) - dt / 12);
   if (S.held && down && t - down.t > 9 && t - S.saidAt > 9) line(S.cop ? 'copLift' : 'hold');
   if (S.sleep && t > (S.zAt || 0)) { S.zAt = t + 2.6; fx('z', 'z', 1, .6, .7, .06); }
   if (awake && !S.held && t - S.lastActive > (hears() ? 2700 : 150) && t - (S.movedAt || 0) > 90) { S.sleep = S.auto = true; S.yawn = t; hush(); D.rest(true); }
-  if (t > S.nextAt) { plan(); if (awake && !busy() && !S.held && !sulk && menu.style.display !== 'block' && !cop.C.game) chatter(); }
-  if (t > S.roamAt) { const free = roam && !cop.C.game && awake && !busy() && !S.held && !sulk && !dizzy && menu.style.display !== 'block'; S.roamAt = t + (free ? rnd(18, 50) : 4); if (free && !(hears() && media.video && Math.random() < .7)) wander(); }
+  if (t > S.nextAt) { plan(); if (awake && !busy() && !S.held && !sulk && !occupied() && !cop.C.game) chatter(); }
+  if (t > S.roamAt) { const free = roam && !cop.C.game && awake && !busy() && !S.held && !sulk && !dizzy && !occupied(); S.roamAt = t + (free ? rnd(18, 50) : 4); if (free && !(hears() && media.video && Math.random() < .7)) wander(); }
   if (t > S.glanceAt) { S.glanceAt = t + rnd(1.5, 5); S.glance = Math.random() < .5 ? [0, 0] : [rnd(-.8, .8), rnd(-.4, .4)]; }
   if (t > (S.flickAt || 0)) { S.flickAt = t + rnd(.5, 1.8); S.flick = [rnd(-.07, .07), rnd(-.05, .05)]; } // eyes are never quite still
   if (t > S.poseAt) { S.poseAt = t + rnd(4.5, 10); S.pose = { roll: rnd(-.06, .06), lean: rnd(-.5, .5) }; S.kick = rnd(.35, 1); S.legs = pick([0, 0, 1, 2]); S.side = pick([-1, 1, S.side ? 0 : 1]) * rnd(.7, 1); } // shifts her weight to the other leg
@@ -412,9 +413,11 @@ const ACTS = {
   bop: { len: 5.6, dance: .7, arm: (t, x, i) => [24 + w(t * 3.1 + i * Math.PI, 7), -172 + w(t * 3.1 + i * Math.PI, 9), 4 + w(t * 6.2 + i, 7), 'fist', 2, 0, 1, .74], body: () => ({ smile: .3 }) },
   hum: { len: 3.6, dance: .5, arm: (t, x, i) => i ? [16, 128 + w(t * 6.2, 8), w(t * 6.2 - .6, 10), 'finger', 1, 0, 1, .9] : null }, startled: { len: 1.1, hop: 14, arm: () => MOUTH, body: () => ({ shrug: 1, pitch: -.2, knees: 1 }) }, point: { len: 2, arm: only(t => [20, 66 + w(t * 5, 3), 8, 'open', 1, 0, .85]), body: () => ({ hip: -12, lean: .8, roll: .04, brow: .4 }) },
   cross: { len: 5.5, cross: 1, arm: (t, x, i) => CROSS[i], body: t => ({ hip: 11, lean: -.2 + w(t * 1.2, .2) }) }, back: { len: 4.6, arm: () => BACK, body: t => ({ hip: w(t * 1.7, 11), lean: w(t * 1.7 - .5, .7), roll: .06 + w(t * 1.7, .03), pitch: .15, shrug: .15 }) },
+  type: { len: 1e6, arm: (t, x, i) => { const on = Math.sin(t * 1.3) + Math.sin(t * .47) > -.9 ? 1 : 0; return [19 + w(t * 13 + i * 2.1, .5) * on, -113 + w(t * 15 + i * 2.6, 2.4) * on, 12 + w(t * 17 + i * 1.7, 5) * on, 'flat', 1, 0, .78, .93]; }, body: t => ({ pitch: .42 + w(t * .9, .08), roll: w(t * .7, .02), shrug: .12, brow: .1 + Math.max(0, w(t * .37, .3)) }) }, // on her laptop
   hair: { len: 2.7, arm: only((t, x) => { const d = ss(.34, .74, x); return [38 - 14 * d, -205 + 22 * d, 26 - 16 * d, 'flat', 2, 0, 1, .74 + .2 * d]; }), body: () => ({ hip: 14, lean: -.4, roll: .07, pitch: .12 }) },
 };
 const cop = makeCop({ S, p, rig, D, V, ACTS, HIP, BACK, me, stage, line, act: k => act(k), busy: () => busy(), spoken, hearts, stars, sign, flirt, dress, sfx, label, store, pick, rnd, clamp, ss, w, now: () => T, mouse: () => last });
+const dev = makeDev({ S, p, D, V, HEAD: World.HEAD, me, stage, line, act: k => act(k), busy: () => busy(), sfx, stars, dress, label, store, cop, wake, clamp, pick, rnd, now: () => T });
 const ACT = { look: ['hip', 'cheer'], lookBack: ['peace', 'cat'], copLook: ['hip', 'hair'], copOn: ['twirl'], copOff: ['wave'], copReign: ['hair', 'point', 'hip'], copFun: ['hip', 'peace', 'point', null], copGood: ['peace', 'cheer', 'hip'], copCatch: ['peace', 'cheer'], copUp: ['wag', 'hips'], copLost: ['hips'], copLift: ['hips', null], copPat: ['shy', 'giggle'], copPoke: ['wag', 'hips', 'cross'], copNice: ['think', 'hip'], copSilent: ['cross'], copYou: ['shy'], copNone: ['hips', 'cross'], copBoss: ['hips', 'cross'], copBossYes: ['cheer', 'peace'], copBossNo: ['wag'], copMiss1: ['hair', 'hip'], copMissYes: ['shy'], copMissNo: ['wag', 'hips'], musicOn: ['dance', 'cheer', 'bop'], musicNext: ['dance', 'bop', 'peace'], musicMid: ['dance', 'bop'], musicOff: ['hips', 'shy', null], videoOn: ['cheer', 'point', 'think'], videoNext: ['peace', null], videoOff: ['hips', null], videoMid: ['giggle', 'think', null], songAnime: ['cheer', 'dance'], songSad: ['shy'], songXmas: ['cheer', 'hum'], songCalm: ['hum'], songLoud: ['dance', 'cheer'], songTrick: ['cross'], clipCat: ['cat'], clipGame: ['point', 'cheer'], clipScary: ['startled'], clipLearn: ['think'], clipFood: ['think'], clipAnime: ['cheer'], first: ['waveBoth'], morning: ['stretch', 'wave'], day: ['wave', 'waveBoth'], evening: ['wave'], back: ['waveBoth', 'cheer'], bye: ['waveBoth'], sulk: ['cross'], sulking: ['cross'], forgive: ['shy', 'peace', 'back'], poke2: ['hips', 'cross'], onHead: ['shy', null], onHair: ['shy', 'hair', 'hair'], onCheek: ['shy'], onNose: ['giggle', null], onEye: [null], onMouth: ['hips'], onHand: ['wave', 'peace', 'waveBoth'], onArm: ['hip', 'cheer'], onBow: ['cross'], onBelly: ['giggle'], onSkirt: ['cross', 'hips'], onLegs: ['hips', 'cross'], onShoes: ['point', null], onAgain: ['cross'], onLove: ['kiss'], flirt: ['hip', 'back', 'hair', 'peace'], dizzy: [null], wake: ['stretch'], joke: ['giggle', 'hip'], nice: ['shy', 'peace', 'back'], game: ['peace', 'cheer'], win: ['cheer', 'peace'], lose: ['shy', 'hips'], draw: ['giggle'], timerDone: ['waveBoth'], peek: ['giggle', null], wave: ['wave', 'waveBoth'], stretch: ['stretch'], sneeze: ['sneeze'], hum: ['hum'], dance: ['dance'], cat: ['cat'], shy: ['shy'], tsun: ['cross'], monday: ['cheer'], friday: ['dance'], weekend: ['dance', 'cheer'], xmas: ['cheer', 'waveBoth'], advent: ['cheer'], newyear: ['cheer'], silvester: ['cheer'], halloween: ['cat'], valentine: ['shy'], lunch: ['think'], late: ['stretch'], walk: [null], chat: ['think', 'point', 'hip', 'peace', 'hair', 'back'], idle: ['think', 'hip', 'peace', 'hair', 'back', null], gone: [null], ride: ['cheer', 'waveBoth'] };
 const WORDS = { // gestures that belong to exactly these words
   'Augen zu mir, wenn ich mit dir rede!': ['eyes'], 'Ich gebe hier den Ton an! Und du guckst süß!': ['hips'], 'Na, wirst du etwa rot? Süß!': ['giggle'], 'Wer ist hier die Chefin? Genau! Ich!': ['hair'], 'Nicht so frech! Sonst hole ich die Handschellen!': ['wag'], 'Guck nicht so lieb! Da werde ich ja ganz weich!': ['shy'],
@@ -453,7 +456,7 @@ function arms(t, dt, c) {
     const rest = q[5] && c.sit && p.sit > .4 && far < 14 ? 1 : 0; a.rest = clamp(a.rest + (rest ? 1 : -1) * dt / (rest ? .2 : .12), 0, 1); if (!c.sit && p.sit < .3) a.rest = 0;
   }
 }
-window.girl = { S, player, say, mimic, busy, ask, game, pat, poke, chatter, wander, media, onMedia, isVideo, flirt, silent, cop, sfx, act, line, happened, D, p, rig, update, step: (t, dt) => { const n = Math.max(1, Math.ceil(dt / .04)); for (let i = 1; i <= n; i++) update(t - dt + dt * i / n, dt / n); rig.frame(t, dt); } }; // used by the tests
+window.girl = { S, player, say, mimic, busy, ask, game, pat, poke, chatter, wander, media, onMedia, isVideo, flirt, silent, cop, dev, sfx, act, line, happened, D, p, rig, update, step: (t, dt) => { const n = Math.max(1, Math.ceil(dt / .04)); for (let i = 1; i <= n; i++) update(t - dt + dt * i / n, dt / n); rig.frame(t, dt); } }; // used by the tests
 let prev = performance.now(), clock = 0;
 if (!location.hash.includes('manual')) (function loop(now) { requestAnimationFrame(loop); if (now - prev < (S.sleep ? 45 : 11)) return; const dt = Math.min(.15, (now - prev) / 1000); prev = now; clock += dt; D.frame(now); girl.step(clock, dt); })(prev); // D.frame: the desktop side moves her by one step for every picture
 if (APP) { auto = await D.autostart(false); label(); }

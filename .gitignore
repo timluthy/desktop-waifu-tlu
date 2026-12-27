@@ -3,3 +3,5 @@ stimme/
 __pycache__/
 # gebaute Vorschau, wird aus app/ erzeugt
 vorschau.html
+# das Claude-Paket von Anthropic, holt tools/sdk.js
+vendor/

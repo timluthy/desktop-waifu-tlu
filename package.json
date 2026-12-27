@@ -1,12 +1,12 @@
 {
   "name": "desktop-girl",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "description": "Anime-Figur, die auf dem Desktop chillt",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node test.js && node test-world.js"
+    "start": "node tools/sdk.js && electron .",
+    "test": "node test.js && node test-world.js && node tools/sdk.js && node test-claude.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
