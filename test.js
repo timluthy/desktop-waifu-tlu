@@ -1,0 +1,24 @@
+// node test.js: every line has a recording and every reference in the questions exists
+const A = require('assert'), fs = require('fs'), { LINES, ASK, MEMORY, ALL_LINES } = require('./app/lines.js'), { MOOD } = require('./app/moods.js'), read = f => fs.readFileSync(`app/${f}.js`, 'utf8'), src = read('girl'), cop = read('cop'), both = src + cop;
+const window = {}; eval(read('stimme')); for (const t of ALL_LINES) for (const x of [window.STIMME[t]].flat()) A.ok(x?.length > 3000, 'Aufnahme fehlt: ' + t); for (const t in window.STIMME) A.ok(ALL_LINES.includes(t), 'Aufnahme zu viel: ' + t);
+for (const m of both.matchAll(/line\('(\w+)'/g)) A.ok(LINES[m[1]], m[1]);
+for (const m of src.matchAll(/\['((?:song|clip)\w+)', \//g)) A.ok(LINES[m[1]], m[1]); for (const a of ['music', 'video']) for (const b of ['On', 'Next', 'Mid', 'Off']) A.ok(LINES[a + b], a + b);
+for (const m of both.matchAll(/'(on[A-Z]\w+|mute[A-Z]\w+|cop[A-Z]\w+|flirt|kiss)'/g)) A.ok(LINES[m[1]] || m[1] === 'onMedia', m[1]); for (const k in LINES) if (/^cop[A-Z]/.test(k)) A.ok(both.includes(`'${k}'`), 'sagt sie nie: ' + k); for (const m of src.match(/TOUCH = \{([^}]*)/)[1].matchAll(/(\w+):/g)) A.ok(LINES['on' + m[1][0].toUpperCase() + m[1].slice(1)], m[1]);
+for (const q of ASK) { A.ok(q.a.length >= 2 && q.a.length <= 3, q.q); for (const [, r] of q.a) if (r[0] === '@') A.ok(r === '@game' || LINES[r.slice(1)], r); if (q.key) for (const [l] of q.a) A.ok(MEMORY[q.key][l], `${q.key} ${l}`); }
+// every gesture that is asked for exists
+const body = (n, src = both, start = `const ${n} = {`) => { const i = src.indexOf(start); A.ok(i >= 0, n); let d = 0, j = src.indexOf('{', i); const from = j; do { if (src[j] === '{') d++; if (src[j] === '}') d--; j++; } while (d); return src.slice(from, j); };
+const acts = new Set([...(body('ACTS') + body('Mommy', cop, 'Object.assign(ACTS, {')).matchAll(/(?:^|[\s},])(\w+): (?:timed\()?\{ len:/g)].map(m => m[1])); A.ok(acts.size >= 40, 'Gesten: ' + acts.size);
+for (const [n, t] of [['ACT', body('ACT')], ['FEEL', body('FEEL')], ...[...both.matchAll(/\bact\(([^)]*\]\)|'\w+')/g)].map(m => ['act', m[1]])]) for (const m of t.replace(/=== '\w+'/g, '').matchAll(/'(\w+)'/g)) A.ok(acts.has(m[1]), `${n}: ${m[1]}`);
+for (const m of body('ACT').matchAll(/(\w+): \[/g)) A.ok(LINES[m[1]], 'ACT ' + m[1]); for (const m of body('WORDS').matchAll(/'([^']+)': \[([^\]]+)\]/g)) { A.ok(ALL_LINES.includes(m[1]), 'WORDS ' + m[1]); for (const a of m[2].matchAll(/'(\w+)'/g)) A.ok(acts.has(a[1]), 'WORDS ' + a[1]); }
+// every line has a feeling and every feeling a face
+const faces = eval('(' + body('FACE') + ')'); for (const t of ALL_LINES) A.ok(faces[MOOD[t]], `Gesicht fehlt: ${MOOD[t]} (${t})`);
+// the handcuffs and the mouse pointer: they hit, they miss, a little shaking is no use, a lot of it is
+const Tie = require('./app/tie.js'), DT = 1 / 60; function play(what, o, seconds, mouse = () => [500, 500], hand) { const heard = [], t = new Tie(e => heard.push(e)); t.step(DT, mouse(0)); t.do(what, o); for (let s = 0; s < seconds; s += DT) { if (hand) t.do('hand', { at: hand }); t.step(DT, mouse(s)); A.ok(t.at.every(Number.isFinite)); } return { heard: heard.join(), t }; }
+const at = [900, 420]; let r = play('throw', { at }, 2); A.equal(r.heard, 'on'); A.ok(Math.hypot(r.t.at[0] - r.t.spot[0], r.t.at[1] - r.t.spot[1]) < 1, 'sie hängen an der Maus');
+r = play('throw', { at }, 3, s => [s > .3 ? 60 : 500, 500], at); A.equal(r.heard, 'miss,back'); A.ok(Math.hypot(r.t.at[0] - at[0], r.t.at[1] - at[1]) < 1, 'wieder bei ihr');
+const jerk = (wide, often) => s => [500 + Math.sin(s * often * 6.283) * wide, 500]; A.equal(play('hang', {}, 6, jerk(40, .4)).heard, '', 'normales Bewegen'); A.equal(play('hang', {}, 6, jerk(90, 1.8)).heard, 'shake'); A.match(play('hang', {}, 5, jerk(150, 4)).heard, /broken,gone$/);
+A.equal(play('hang', { at }, 9, s => [500 + s * 90, 300 + s * 30]).heard, '', 'weite Wege'); { const heard = [], t = new Tie(e => heard.push(e)); t.step(DT, [500, 500]); t.do('hang'); t.step(DT, [500, 500]); t.do('hand', { at }); t.do('home'); for (let i = 0; i < 90; i++) t.step(DT, [500, 500]); A.equal(heard.join(), 'back'); A.equal(t.mode, 'off'); }
+r = play('toss', { at, time: 1, high: 200, turns: 2 }, 1.2, undefined, [880, 300]); A.equal(r.heard, 'back'); A.ok(Math.hypot(r.t.at[0] - 880, r.t.at[1] - 300) < 1, 'aufgefangen');
+// two pictures at the same moment must not break them
+{ const Cuffs = new Function('window', read('cuffs') + ';return window.Cuffs || Cuffs;')({}), H = new Cuffs(); H.rest([0, 0]); for (let i = 0; i < 200; i++) { H.step(i % 7 ? DT : 0, [i * 3, 0], i % 50 > 25 ? { elbow: [0, 90], turn: 12 } : {}); if (i % 40 === 9) H.fly(0, .4, H.at, H.at, 0, 2); } A.ok([...H.q.flat(), ...H.v.flat(), ...H.t.flat(), ...H.dir.flat()].every(Number.isFinite), 'Handschellen kaputt'); }
+console.log(ALL_LINES.length, 'Sprüche,', ASK.length, 'Fragen: alles aufgenommen');

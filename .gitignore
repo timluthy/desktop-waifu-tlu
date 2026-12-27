@@ -1,0 +1,5 @@
+node_modules/
+stimme/
+__pycache__/
+# gebaute Vorschau, wird aus app/ erzeugt
+vorschau.html
